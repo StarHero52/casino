@@ -1,0 +1,61 @@
+services:
+  bank-db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: bank
+      POSTGRES_USER: bank
+      POSTGRES_PASSWORD: bank
+    volumes:
+      - bank-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bank -d bank"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  bank:
+    build: ./bank-service
+    ports:
+      - "8080:8080"
+    environment:
+      SERVER_PORT: 8080
+      DB_URL: jdbc:postgresql://bank-db:5432/bank
+      DB_USER: bank
+      DB_PASSWORD: bank
+    depends_on:
+      bank-db:
+        condition: service_healthy
+
+  game-db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: game
+      POSTGRES_USER: game
+      POSTGRES_PASSWORD: game
+    volumes:
+      - game-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U game -d game"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  game:
+    build: ./game-service
+    ports:
+      - "8081:8081"
+    environment:
+      SERVER_PORT: 8081
+      DB_URL: jdbc:postgresql://game-db:5432/game
+      DB_USER: game
+      DB_PASSWORD: game
+      BANK_URL: http://bank:8080/casino/bank/api
+    depends_on:
+      game-db:
+        condition: service_healthy
+      bank:
+        condition: service_started
+
+volumes:
+  bank-data:
+  game-data:
